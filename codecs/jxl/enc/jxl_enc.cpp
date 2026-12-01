@@ -168,35 +168,17 @@ val encode(std::string image, int width, int height, JXLOptions options) {
   JxlResizableParallelRunnerPtr runner = JxlResizableParallelRunnerMake(nullptr);
   EXPECT_SUCCESS(SetUpParallelRunner(enc.get(), runner, width, height));
 
-  // The browser always hands us RGBA. Detect whether the alpha channel is
-  // actually used: if every pixel is fully opaque we drop the alpha channel
-  // entirely. Besides saving a redundant plane, this matters because libjxl
-  // force-disables progressive DC whenever an image has any extra (alpha)
-  // channel (see lib/jxl/enc_frame.cc), so an unused alpha plane would silently
-  // suppress progressive DC.
-  const uint8_t* pixels = reinterpret_cast<const uint8_t*>(image.data());
-  const size_t pixel_count = static_cast<size_t>(width) * height;
-  bool has_alpha = false;
-  for (size_t i = 0; i < pixel_count; i++) {
-    if (pixels[i * COMPONENTS_PER_PIXEL + 3] != 255) {
-      has_alpha = true;
-      break;
-    }
-  }
-  JXL_ENC_LOG("jxl_enc: has_alpha=%d\n", has_alpha);
-
+  // The browser always hands us RGBA, so always declare an 8-bit alpha channel
+  // and let libjxl drop it if every pixel is fully opaque (STRIP_ALPHA, below).
   JxlBasicInfo basic_info;
   JxlEncoderInitBasicInfo(&basic_info);
   basic_info.xsize = width;
   basic_info.ysize = height;
   basic_info.bits_per_sample = 8;
   basic_info.num_color_channels = 3;
-  if (has_alpha) {
-    // Alpha is one extra channel of 8 bits.
-    basic_info.alpha_bits = 8;
-    basic_info.alpha_exponent_bits = 0;
-    basic_info.num_extra_channels = 1;
-  }
+  basic_info.alpha_bits = 8;
+  basic_info.alpha_exponent_bits = 0;
+  basic_info.num_extra_channels = 1;
   // Lossless requires the original colour profile to be preserved; lossy lets
   // libjxl transform to its internal XYB space for better compression.
   basic_info.uses_original_profile = options.lossless ? JXL_TRUE : JXL_FALSE;
@@ -211,6 +193,18 @@ val encode(std::string image, int width, int height, JXLOptions options) {
 
   EXPECT_SUCCESS(JxlEncoderFrameSettingsSetOption(
       frame_settings, JXL_ENC_FRAME_SETTING_EFFORT, options.effort));
+
+  // Drop the alpha channel if it's fully opaque (2 = strip if opaque). libjxl's
+  // default (-1) only does this for lossy; we want it for lossless too, since
+  // an opaque alpha plane carries nothing the decoder can't reconstruct.
+  // Besides saving a redundant plane, this matters because libjxl
+  // force-disables progressive DC whenever an image has any extra channel
+  // (enc_frame.cc), so an unused alpha plane would silently suppress it. The
+  // strip rewrites the image metadata, so that check sees no extra channel.
+  // libjxl only decides once it knows this is the sole frame, which
+  // JxlEncoderCloseInput (before ProcessOutput) guarantees.
+  EXPECT_SUCCESS(JxlEncoderFrameSettingsSetOption(
+      frame_settings, JXL_ENC_FRAME_SETTING_STRIP_ALPHA, 2));
 
   // Optimise the bitstream for faster decoding. 0 is libjxl's default, so only
   // set it when a higher tier was asked for. Unlike the lossy-only knobs below
@@ -295,13 +289,12 @@ val encode(std::string image, int width, int height, JXLOptions options) {
     // lossless - not the frame distance. qualityAlpha of -1 means "same as the
     // colour quality". Quality 100 maps to distance 0, so a separate alpha
     // quality of 100 is lossless. The alpha channel is extra channel index 0
-    // (num_extra_channels == 1), and only exists if the image has alpha.
-    if (has_alpha) {
-      EXPECT_SUCCESS(JxlEncoderSetExtraChannelDistance(
-          frame_settings, /*index=*/0,
-          options.qualityAlpha >= 0 ? JxlEncoderDistanceFromQuality(options.qualityAlpha)
-                                    : distance));
-    }
+    // (num_extra_channels == 1). If libjxl strips it, it drops this distance
+    // along with the channel.
+    EXPECT_SUCCESS(JxlEncoderSetExtraChannelDistance(
+        frame_settings, /*index=*/0,
+        options.qualityAlpha >= 0 ? JxlEncoderDistanceFromQuality(options.qualityAlpha)
+                                  : distance));
 
     // Synthesized photographic noise (ISO film speed). Float option; only set
     // when requested. Lossy only - it's in this branch by construction.
@@ -311,23 +304,10 @@ val encode(std::string image, int width, int height, JXLOptions options) {
     }
   }
 
-  // Feed RGBA as-is when there's alpha; otherwise repack to RGB so the pixel
-  // format matches the 3-channel (no extra channel) basic info we set above.
-  if (has_alpha) {
-    const JxlPixelFormat pixel_format = {4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0};
-    EXPECT_SUCCESS(JxlEncoderAddImageFrame(frame_settings, &pixel_format, pixels,
-                                           image.size()));
-  } else {
-    std::vector<uint8_t> rgb(pixel_count * 3);
-    for (size_t i = 0; i < pixel_count; i++) {
-      rgb[i * 3 + 0] = pixels[i * COMPONENTS_PER_PIXEL + 0];
-      rgb[i * 3 + 1] = pixels[i * COMPONENTS_PER_PIXEL + 1];
-      rgb[i * 3 + 2] = pixels[i * COMPONENTS_PER_PIXEL + 2];
-    }
-    const JxlPixelFormat pixel_format = {3, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0};
-    EXPECT_SUCCESS(
-        JxlEncoderAddImageFrame(frame_settings, &pixel_format, rgb.data(), rgb.size()));
-  }
+  const JxlPixelFormat pixel_format = {COMPONENTS_PER_PIXEL, JXL_TYPE_UINT8,
+                                       JXL_NATIVE_ENDIAN, 0};
+  EXPECT_SUCCESS(JxlEncoderAddImageFrame(frame_settings, &pixel_format, image.data(),
+                                         image.size()));
   JxlEncoderCloseInput(enc.get());
 
   return ProcessOutput(enc.get());

@@ -1,6 +1,6 @@
 # Emscripten build for JPEG XL (libjxl), encoder + decoder.
 #
-# Pinned to the libjxl v0.12.0 release (see CODEC_VERSION). The encoder wrapper
+# Pinned to the libjxl v0.13.0 release (see CODEC_VERSION). The encoder wrapper
 # (enc/jxl_enc.cpp) and decoder wrapper (dec/jxl_dec.cpp) use libjxl's *stable
 # public C API* (jxl/encode.h, jxl/decode.h) rather than internal headers, so
 # they survive version bumps.
@@ -32,7 +32,7 @@
 # by codecs/cpp.Dockerfile.
 
 CODEC_URL = https://github.com/libjxl/libjxl.git
-CODEC_VERSION = v0.12.0
+CODEC_VERSION = v0.13.0
 CODEC_DIR = node_modules/jxl
 CODEC_BUILD_DIR := $(CODEC_DIR)/build
 
