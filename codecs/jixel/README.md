@@ -1,7 +1,7 @@
 # Jixel
 
 - Source: <https://github.com/awxkee/jixel>
-- Version: v0.4.2
+- Version: v0.5.14
 - License: BSD-3-Clause OR Apache-2.0
 
 A JPEG XL encoder written in Rust, ported and reworked from libjxl-tiny. Squoosh

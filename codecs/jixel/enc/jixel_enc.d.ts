@@ -2,7 +2,7 @@ export interface EncodeOptions {
   lossless: boolean;
   /** 0-100. Lossy only. */
   quality: number;
-  /** 0-5: jixel's speeds, from UltraFast to ExtraSlow. */
+  /** 0-6: jixel's speeds, from UltraFast to ExtraSlow. */
   speed: number;
   /** Lossy only: 1 is a single pass, 2-4 that many VarDCT passes. */
   progressivePasses: number;
@@ -25,10 +25,18 @@ export interface EncodeOptions {
   groupOrder: number;
   /** The metric lossy decisions are tuned for: 0 = SSIMULACRA2, 1 = ColorVideoVDP. */
   arbiter: number;
+  /** 0-100 quality for the alpha channel, or -1 to match `quality`. Lossy only. */
+  qualityAlpha: number;
+  /** Lossless only: max error per colour sample, in code values. 0 = exact. */
+  nearLossless: number;
+  /** Experimental: code edge detail as pairs of splines. Lossy VarDCT, speed 5+. */
+  edgeSplines: boolean;
+  /** Squeeze levels of the progressive DC frame, 1-8. Used only with progressiveDC. */
+  progressiveDCLevels: number;
 }
 
 export interface TranscodeOptions {
-  /** 0-5, as EncodeOptions. Only changes the entropy coding. */
+  /** 0-6, as EncodeOptions. Only changes the entropy coding. */
   speed: number;
   /** Store what it takes to rebuild the original JPEG byte for byte. */
   jpegReconstruction: boolean;

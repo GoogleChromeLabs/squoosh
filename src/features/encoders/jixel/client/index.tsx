@@ -10,11 +10,14 @@ import Expander from 'client/lazy-app/Compress/Options/Expander';
 import Revealer from 'client/lazy-app/Compress/Options/Revealer';
 import Select from 'client/lazy-app/Compress/Options/Select';
 
+/** jixel's lowest effort (MediumSlow) at which learned rate takes effect. */
+const mediumSlowEffort = 5;
+
 /**
- * jixel's lowest effort (Slow) at which splines, dots, learned rate, and
- * 'smallest of both' encoding take effect.
+ * jixel's lowest effort (Slow) at which splines, dots, and 'smallest of both'
+ * encoding take effect.
  */
-const slowEffort = 5;
+const slowEffort = 6;
 
 export const encode = async (
   signal: AbortSignal,
@@ -51,6 +54,13 @@ interface Props {
 interface State extends EncodeOptions {
   options: EncodeOptions;
   showAdvanced: boolean;
+  /** Whether `qualityAlpha` is its own value, rather than -1 (match quality). */
+  separateAlpha: boolean;
+  /**
+   * The alpha quality slider. Kept apart from `qualityAlpha` so it holds its
+   * value while the checkbox is off.
+   */
+  alphaQuality: number;
 }
 
 export class Options extends Component<Props, State> {
@@ -64,9 +74,13 @@ export class Options extends Component<Props, State> {
 
     // Settings saved by an older release won't have the options added since,
     // so fill the gaps from the defaults.
+    const options = { ...defaultOptions, ...props.options };
+    const separateAlpha = options.qualityAlpha !== -1;
+
     return {
-      ...defaultOptions,
-      ...props.options,
+      ...options,
+      separateAlpha,
+      alphaQuality: separateAlpha ? options.qualityAlpha : options.quality,
       options: props.options,
     };
   }
@@ -91,18 +105,22 @@ export class Options extends Component<Props, State> {
     const newOptions: EncodeOptions = {
       mode: optionState.mode,
       quality: optionState.quality,
+      qualityAlpha: optionState.separateAlpha ? optionState.alphaQuality : -1,
       effort: optionState.effort,
       progressive: optionState.progressive,
       progressivePasses: optionState.progressivePasses,
       patches: optionState.patches,
       splines: optionState.splines,
       dots: optionState.dots,
+      edgeSplines: optionState.edgeSplines,
       lossyModular: optionState.lossyModular,
       codingTransform: optionState.codingTransform,
       learnedRate: optionState.learnedRate,
       preserveTransparentData: optionState.preserveTransparentData,
       decodingSpeed: optionState.decodingSpeed,
+      nearLossless: optionState.nearLossless,
       progressiveDC: optionState.progressiveDC,
+      progressiveDCLevels: optionState.progressiveDCLevels,
       groupOrder: optionState.groupOrder,
       arbiter: optionState.arbiter,
       storeJpegMetadata: optionState.storeJpegMetadata,
@@ -120,7 +138,7 @@ export class Options extends Component<Props, State> {
   private _inputChangeCallbacks = new Map<string, (event: Event) => void>();
 
   private _inputChange = (
-    prop: keyof EncodeOptions,
+    prop: keyof EncodeOptions | 'separateAlpha' | 'alphaQuality',
     type: 'number' | 'boolean' | 'string',
   ) => {
     // Cache the callback for performance
@@ -153,15 +171,20 @@ export class Options extends Component<Props, State> {
       patches,
       splines,
       dots,
+      edgeSplines,
       lossyModular,
       codingTransform,
       learnedRate,
       preserveTransparentData,
       decodingSpeed,
+      nearLossless,
       progressiveDC,
+      progressiveDCLevels,
       groupOrder,
       arbiter,
       storeJpegMetadata,
+      separateAlpha,
+      alphaQuality,
     }: State,
   ) {
     const lossy = mode === 'lossy';
@@ -170,10 +193,15 @@ export class Options extends Component<Props, State> {
     // Splines, dots and learned rate all sit alongside VarDCT, so they do
     // nothing when the modular arm always wins.
     const varDct = lossy && lossyModular !== 'force';
+    const mediumSlow = effort >= mediumSlowEffort;
     const slow = effort >= slowEffort;
     // jixel draws splines and dots on the XYB planes, and drops them in any
     // other colour space.
     const splineTools = varDct && slow && codingTransform === 'xyb';
+    // Edge splines also want a single-pass frame with no DC frame ahead of it.
+    // (And quality below 90, but hiding the option as the quality slider moves
+    // would be more confusing than it being a no-op up there.)
+    const edgeSplineTools = splineTools && !progressive && !progressiveDC;
 
     return (
       <form class={style.optionsSection} onSubmit={preventDefault}>
@@ -259,6 +287,31 @@ export class Options extends Component<Props, State> {
                       </Select>
                     </label>
                     <label class={style.optionToggle}>
+                      Separate alpha quality
+                      <Checkbox
+                        checked={separateAlpha}
+                        onChange={this._inputChange('separateAlpha', 'boolean')}
+                      />
+                    </label>
+                    <Expander>
+                      {separateAlpha && (
+                        <div class={style.optionOneCell}>
+                          <Range
+                            min="0"
+                            max="100"
+                            step="0.1"
+                            value={alphaQuality}
+                            onInput={this._inputChange(
+                              'alphaQuality',
+                              'number',
+                            )}
+                          >
+                            Alpha quality:
+                          </Range>
+                        </div>
+                      )}
+                    </Expander>
+                    <label class={style.optionToggle}>
                       Preserve transparent data
                       <Checkbox
                         checked={preserveTransparentData}
@@ -272,7 +325,7 @@ export class Options extends Component<Props, State> {
                 )}
               </Expander>
               <Expander>
-                {varDct && slow && (
+                {varDct && mediumSlow && (
                   <div>
                     <label class={style.optionToggle}>
                       Image-adapted transforms
@@ -301,6 +354,20 @@ export class Options extends Component<Props, State> {
                         onChange={this._inputChange('dots', 'boolean')}
                       />
                     </label>
+                    <Expander>
+                      {edgeSplineTools && (
+                        <label class={style.optionToggle}>
+                          Edge splines (experimental)
+                          <Checkbox
+                            checked={edgeSplines}
+                            onChange={this._inputChange(
+                              'edgeSplines',
+                              'boolean',
+                            )}
+                          />
+                        </label>
+                      )}
+                    </Expander>
                   </div>
                 )}
               </Expander>
@@ -370,20 +437,49 @@ export class Options extends Component<Props, State> {
                         </label>
                       )}
                     </Expander>
+                    <Expander>
+                      {codingTransform === 'xyb' && progressiveDC && (
+                        <div class={style.optionOneCell}>
+                          <Range
+                            min="1"
+                            max="8"
+                            value={progressiveDCLevels}
+                            onInput={this._inputChange(
+                              'progressiveDCLevels',
+                              'number',
+                            )}
+                          >
+                            DC preview levels:
+                          </Range>
+                        </div>
+                      )}
+                    </Expander>
                   </div>
                 )}
               </Expander>
               <Expander>
                 {lossless && (
-                  <div class={style.optionOneCell}>
-                    <Range
-                      min="0"
-                      max="2"
-                      value={decodingSpeed}
-                      onInput={this._inputChange('decodingSpeed', 'number')}
-                    >
-                      Faster decoding:
-                    </Range>
+                  <div>
+                    <div class={style.optionOneCell}>
+                      <Range
+                        min="0"
+                        max="16"
+                        value={nearLossless}
+                        onInput={this._inputChange('nearLossless', 'number')}
+                      >
+                        Near-lossless max error:
+                      </Range>
+                    </div>
+                    <div class={style.optionOneCell}>
+                      <Range
+                        min="0"
+                        max="2"
+                        value={decodingSpeed}
+                        onInput={this._inputChange('decodingSpeed', 'number')}
+                      >
+                        Faster decoding:
+                      </Range>
+                    </div>
                   </div>
                 )}
               </Expander>
@@ -407,7 +503,7 @@ export class Options extends Component<Props, State> {
         <div class={style.optionOneCell}>
           <Range
             min="1"
-            max="6"
+            max="7"
             value={effort}
             onInput={this._inputChange('effort', 'number')}
           >

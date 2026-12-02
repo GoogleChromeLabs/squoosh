@@ -32,6 +32,10 @@ struct JixelOptions {
   bool progressiveDC;
   uint8_t groupOrder;
   uint8_t arbiter;
+  float qualityAlpha;
+  uint16_t nearLossless;
+  bool edgeSplines;
+  uint32_t progressiveDCLevels;
   uint32_t numThreads;
 };
 
@@ -168,7 +172,11 @@ EMSCRIPTEN_BINDINGS(my_module) {
       .field("decodingSpeed", &JixelOptions::decodingSpeed)
       .field("progressiveDC", &JixelOptions::progressiveDC)
       .field("groupOrder", &JixelOptions::groupOrder)
-      .field("arbiter", &JixelOptions::arbiter);
+      .field("arbiter", &JixelOptions::arbiter)
+      .field("qualityAlpha", &JixelOptions::qualityAlpha)
+      .field("nearLossless", &JixelOptions::nearLossless)
+      .field("edgeSplines", &JixelOptions::edgeSplines)
+      .field("progressiveDCLevels", &JixelOptions::progressiveDCLevels);
 
   value_object<JixelTranscodeOptions>("JixelTranscodeOptions")
       .field("speed", &JixelTranscodeOptions::speed)

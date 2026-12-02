@@ -40,6 +40,7 @@ export default function encode(
     module.encode(data.data, data.width, data.height, {
       lossless,
       quality: options.quality,
+      qualityAlpha: lossless ? -1 : options.qualityAlpha,
       speed: options.effort - 1,
       // A single pass is what non-progressive means for lossy.
       progressivePasses:
@@ -48,12 +49,15 @@ export default function encode(
       patches: options.patches,
       splines: options.splines,
       dots: options.dots,
+      edgeSplines: options.edgeSplines,
       lossyModular: lossyModularModes[options.lossyModular],
       codingTransform: codingTransforms[options.codingTransform],
       learnedRate: options.learnedRate,
       fillInvisible: !options.preserveTransparentData,
       decodingSpeed: options.decodingSpeed,
+      nearLossless: lossless ? options.nearLossless : 0,
       progressiveDC: options.progressiveDC,
+      progressiveDCLevels: options.progressiveDCLevels,
       groupOrder: groupOrders[options.groupOrder],
       arbiter: arbiters[options.arbiter],
     }),

@@ -3,8 +3,8 @@
 use std::ffi::{c_char, CString};
 
 use jixel::{
-    Arbiter, CodingTransform, DecodingSpeed, EncodeConfig, GroupOrder, JpegTranscodeConfig,
-    LossyModular, Speed,
+    distance_from_quality, Arbiter, CodingTransform, DecodingSpeed, EncodeConfig, GroupOrder,
+    JpegTranscodeConfig, LossyModular, Speed,
 };
 
 /// Mirrors `JixelOptions` in enc/jixel_enc.cpp - keep the field order and
@@ -13,7 +13,7 @@ use jixel::{
 pub struct EncodeOptions {
     lossless: bool,
     quality: f32,
-    /// 0-5, fastest first.
+    /// 0-6, fastest first.
     speed: u8,
     /// Lossy only: 1 is a single pass, 2-4 that many VarDCT passes.
     progressive_passes: u32,
@@ -34,6 +34,17 @@ pub struct EncodeOptions {
     group_order: u8,
     /// 0 = SSIMULACRA2, 1 = ColorVideoVDP. Lossy only.
     arbiter: u8,
+    /// 0-100 quality for the alpha channel, or -1 for the same as `quality`.
+    /// 100 is lossless. Lossy only.
+    quality_alpha: f32,
+    /// Lossless only: the most each colour sample may move, in code values. 0
+    /// is exact. Alpha always stays exact.
+    near_lossless: u16,
+    /// Experimental, lossy VarDCT only: code edge detail as pairs of splines.
+    edge_splines: bool,
+    /// Squeeze levels of the progressive DC frame, finest first. Each one
+    /// halves the preview size, down to 8x8. Used only with `progressive_dc`.
+    progressive_dc_levels: u32,
     num_threads: u32,
 }
 
@@ -82,8 +93,9 @@ fn speed(index: u8) -> Result<Speed, String> {
         1 => Speed::Fastest,
         2 => Speed::Fast,
         3 => Speed::Medium,
-        4 => Speed::Slow,
-        5 => Speed::ExtraSlow,
+        4 => Speed::MediumSlow,
+        5 => Speed::Slow,
+        6 => Speed::ExtraSlow,
         _ => return Err("Invalid speed".into()),
     })
 }
@@ -110,10 +122,16 @@ fn encode(
     height: usize,
     options: &EncodeOptions,
 ) -> Result<Vec<u8>, String> {
-    let mut config = EncodeConfig::default().with_quality(options.quality);
-    // Set directly rather than through with_speed(), which also turns patches
-    // on at Slow and above - that's left to `options.patches`.
-    config.speed = speed(options.speed)?;
+    // with_speed() switches on the content tools each speed tier expects (ink
+    // layer, glyph templates, patch EPF, vector layers, crop frames), some
+    // through flags only it can set. Patches are the exception: they're the
+    // user's call, so with_patches() overrides whatever the tier picked. That
+    // also opts out of the tier's "lite" patches at Medium and MediumSlow,
+    // which skip lossless frames.
+    let mut config = EncodeConfig::default()
+        .with_quality(options.quality)
+        .with_speed(speed(options.speed)?)
+        .with_patches(options.patches);
     config.num_threads = options.num_threads.max(1) as usize;
     config.lossless = options.lossless;
     // jixel reads each of these in both modes, in its own way, so pass on only
@@ -124,9 +142,22 @@ fn encode(
     } else {
         Some(options.progressive_passes.clamp(1, 4))
     };
-    config.patches = options.patches;
     config.splines = options.splines;
+    config.edge_splines = options.edge_splines;
     config.dots = options.dots;
+    // None codes alpha at the frame distance. jixel's quality scale tops out
+    // at distance 0.05 rather than lossless, but 0 is lossless for alpha, and
+    // a separate alpha quality of 100 should mean what it does for libjxl.
+    config.alpha_distance = match options.quality_alpha {
+        q if q < 0.0 => None,
+        q if q >= 100.0 => Some(0.0),
+        q => Some(distance_from_quality(q)),
+    };
+    config.near_lossless = if options.lossless {
+        options.near_lossless
+    } else {
+        0
+    };
     config.lossy_modular = match options.lossy_modular {
         0 => LossyModular::Off,
         1 => LossyModular::Auto,
@@ -140,6 +171,9 @@ fn encode(
         _ => return Err("Invalid coding transform".into()),
     };
     config.progressive_dc = options.progressive_dc;
+    // jixel clamps this to what the image allows, so a large count is the
+    // same as its default of None (squeeze all the way down to 8x8).
+    config.progressive_dc_levels = Some(options.progressive_dc_levels.max(1));
     config.group_order = match options.group_order {
         0 => GroupOrder::Scanline,
         1 => GroupOrder::CenterFirst,

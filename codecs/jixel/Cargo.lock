@@ -4,19 +4,26 @@ version = 4
 
 [[package]]
 name = "cvvdp-lite"
-version = "0.1.0"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff00b4fbb7a3f6ef94e3958811a848372615d58ab82074084279884b788a6ad7"
+checksum = "aaeb961ccb8f98e81997f0460b1b00bff87c6a031c37dfd50243b3cb42b53a47"
 
 [[package]]
 name = "jixel"
-version = "0.4.2"
+version = "0.5.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bc0b509580dce6f3160cfe91d9d72b8548239000eb3217502d73dc52f889a1d"
+checksum = "a4ddb768b49088581cf9ed75c123754391b1df5d0edd1fac43f38e53459205d6"
 dependencies = [
  "cvvdp-lite",
+ "msssim-lite",
  "ssimu2-lite",
 ]
+
+[[package]]
+name = "msssim-lite"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d263eaaf8ffe950431edabf34ca3fdf9739f72c026b7fe5f6fb16ba75329d25"
 
 [[package]]
 name = "squoosh-jixel"
@@ -27,6 +34,6 @@ dependencies = [
 
 [[package]]
 name = "ssimu2-lite"
-version = "0.1.0"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43abbe6644fcc293c11eec7ffd755421a5a4cea25ed9882b5e088abcd75d83b5"
+checksum = "7395c9864b69d51d56fb925b15cd20e86b8cf317e361ea9917a1db2cbf8e477c"

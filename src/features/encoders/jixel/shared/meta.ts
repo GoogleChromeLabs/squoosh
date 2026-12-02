@@ -9,7 +9,7 @@ export type Mode = 'lossy' | 'lossless' | 'transcode';
  * Which arm codes a lossy image: VarDCT (block DCT), Modular (a quantized
  * Squeeze pyramid, which tends to win on smooth and gradient-heavy content),
  * or 'auto' to encode both and keep the smaller. 'auto' only takes effect at
- * effort 5 and above; below that it's VarDCT.
+ * effort 6 and above; below that it's VarDCT.
  */
 export type LossyModular = 'off' | 'auto' | 'force';
 
@@ -29,7 +29,12 @@ export interface EncodeOptions {
   mode: Mode;
   /** 0-100, lossy only. */
   quality: number;
-  /** 1-6: jixel's speeds, from UltraFast to ExtraSlow. */
+  /**
+   * 0-100 quality for the alpha channel, or -1 to match `quality`. 100 is
+   * lossless. Lossy only.
+   */
+  qualityAlpha: number;
+  /** 1-7: jixel's speeds, from UltraFast to ExtraSlow. */
   effort: number;
   /**
    * Lossy: progressive VarDCT, in `progressivePasses` passes. Lossless: the
@@ -40,11 +45,11 @@ export interface EncodeOptions {
   progressivePasses: number;
   /** Code repeated content (text, icons, tiles) once via the patch dictionary. */
   patches: boolean;
-  /** Experimental: code thin lines as splines. Lossy VarDCT in XYB, effort 5+. */
+  /** Experimental: code thin lines as splines. Lossy VarDCT in XYB, effort 6+. */
   splines: boolean;
   /**
    * Experimental: code isolated bright or dark spots (stars, specks) as dots.
-   * Lossy VarDCT in XYB, effort 5+. Each dot has to pay for itself, so most
+   * Lossy VarDCT in XYB, effort 6+. Each dot has to pay for itself, so most
    * images come out unchanged.
    */
   dots: boolean;
@@ -64,14 +69,32 @@ export interface EncodeOptions {
   /** 0-2, lossless only. Trades size for decode speed. */
   decodingSpeed: number;
   /**
+   * Lossless only: how far each colour sample may move, in code values. 0 is
+   * exact. Alpha stays exact either way.
+   */
+  nearLossless: number;
+  /**
+   * Experimental: code edge detail as pairs of splines. Lossy VarDCT in XYB,
+   * effort 6+, single pass, without progressive DC, and below quality 90.
+   */
+  edgeSplines: boolean;
+  /**
    * Code the DC as its own squeezed frame, so a decoder can show previews from
    * 1:256 up to 1:8 before any detail arrives. Lossy VarDCT in XYB, and jixel
    * ignores it for images with alpha.
    */
   progressiveDC: boolean;
+  /**
+   * 1-8: how many previews the progressive DC frame gives, each half the size
+   * of the next, down to 8x8. 8 is every level any image this size has.
+   */
+  progressiveDCLevels: number;
   /** Lossy VarDCT only. */
   groupOrder: GroupOrder;
-  /** Lossy only. ColorVideoVDP makes effort 6 several times slower. */
+  /**
+   * Lossy only. Retunes the encoder at every effort; at effort 7 it's also the
+   * metric of the closed loop, which makes ColorVideoVDP several times slower.
+   */
   arbiter: Arbiter;
   /**
    * Store enough to rebuild the original JPEG byte for byte. Transcode only.
@@ -86,6 +109,7 @@ export const extension = 'jxl';
 export const defaultOptions: EncodeOptions = {
   mode: 'lossy',
   quality: 75,
+  qualityAlpha: -1,
   // Fast, jixel's own default.
   effort: 3,
   progressive: false,
@@ -98,7 +122,10 @@ export const defaultOptions: EncodeOptions = {
   learnedRate: true,
   preserveTransparentData: false,
   decodingSpeed: 0,
+  nearLossless: 0,
+  edgeSplines: false,
   progressiveDC: false,
+  progressiveDCLevels: 8,
   groupOrder: 'scanline',
   arbiter: 'ssimulacra2',
   storeJpegMetadata: true,
