@@ -21,6 +21,13 @@ function back() {
   window.history.back();
 }
 
+function removeImageParam() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('image')) return;
+  url.searchParams.delete('image');
+  history.replaceState(history.state, '', url.href);
+}
+
 interface Props {}
 
 interface State {
@@ -31,6 +38,8 @@ interface State {
 }
 
 export default class App extends Component<Props, State> {
+  private imageRequest?: AbortController;
+
   state: State = {
     awaitingShareTarget: new URL(location.href).searchParams.has(
       'share-target',
@@ -74,14 +83,55 @@ export default class App extends Component<Props, State> {
     window.addEventListener('popstate', this.onPopState);
   }
 
+  componentDidMount() {
+    const image = new URL(location.href).searchParams.get('image');
+    if (image !== null && !this.state.awaitingShareTarget) {
+      this.loadImageFromURL(image);
+    }
+  }
+
+  componentWillUnmount() {
+    this.imageRequest?.abort();
+    window.removeEventListener('popstate', this.onPopState);
+  }
+
+  private async loadImageFromURL(image: string) {
+    const request = (this.imageRequest = new AbortController());
+    try {
+      const url = new URL(image);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw Error('Unsupported image URL');
+      }
+      const response = await fetch(url.href, {
+        signal: request.signal,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (!response.ok) throw Error('Image request failed');
+      const blob = await response.blob();
+      if (request.signal.aborted) return;
+      const name = url.pathname.split('/').pop() || 'image';
+      const file = new File([blob], name, { type: blob.type });
+      const editorURL = new URL(location.href);
+      removeImageParam();
+      this.openEditor(editorURL);
+      this.setState({ file });
+    } catch {
+      if (!request.signal.aborted) {
+        this.showSnack(
+          "Couldn't load the image. Check the URL and whether the host allows cross-origin requests.",
+        );
+      }
+    }
+  }
+
   private onFileDrop = ({ files }: FileDropEvent) => {
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    this.openEditor();
-    this.setState({ file });
+    if (files && files.length > 0) this.onFile(files[0]);
   };
 
-  private onIntroPickFile = (file: File) => {
+  private onFile = (file: File) => {
+    this.imageRequest?.abort();
+    removeImageParam();
     this.openEditor();
     this.setState({ file });
   };
@@ -95,13 +145,13 @@ export default class App extends Component<Props, State> {
   };
 
   private onPopState = () => {
+    this.imageRequest?.abort();
     this.setState({ isEditorOpen: location.pathname === ROUTE_EDITOR });
   };
 
-  private openEditor = () => {
+  private openEditor = (editorURL = new URL(location.href)) => {
     if (this.state.isEditorOpen) return;
     // Change path, but preserve query string.
-    const editorURL = new URL(location.href);
     editorURL.pathname = ROUTE_EDITOR;
     history.pushState(null, '', editorURL.href);
     this.setState({ isEditorOpen: true });
@@ -123,7 +173,7 @@ export default class App extends Component<Props, State> {
               <Compress file={file!} showSnack={this.showSnack} onBack={back} />
             )
           ) : (
-            <Intro onFile={this.onIntroPickFile} showSnack={this.showSnack} />
+            <Intro onFile={this.onFile} showSnack={this.showSnack} />
           )}
           <snack-bar ref={linkRef(this, 'snackbar')} />
         </file-drop>

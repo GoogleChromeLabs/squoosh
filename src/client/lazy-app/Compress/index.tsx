@@ -189,7 +189,7 @@ async function compressImage(
 
   return new File(
     [compressedData],
-    sourceFilename.replace(/.[^.]*$/, `.${encoder.meta.extension}`),
+    sourceFilename.replace(/\.[^.]*$/, '') + '.' + encoder.meta.extension,
     { type },
   );
 }

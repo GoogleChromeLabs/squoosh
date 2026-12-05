@@ -55,7 +55,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin) return;
 
   if (url.pathname === '/editor') {
-    event.respondWith(Response.redirect('/'));
+    event.respondWith(Response.redirect('/' + url.search));
     return;
   }
 
