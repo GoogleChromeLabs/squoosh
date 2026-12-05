@@ -31,6 +31,11 @@ To develop for Squoosh:
    npm run dev
    ```
 
+# Background information
+
+- [Complex JS-heavy Web Apps, Avoiding the Slow](https://www.youtube.com/watch?v=ipNW6lJHVEs) — a presentation about Squoosh and the engineering behind it at Google Dev Summit 2018.
+- [Emscripting a C library to Wasm](https://web.dev/articles/emscripting-a-c-library) — an introduction to compiling C to WebAssembly and loading it from JavaScript.
+
 # Contributing
 
 Squoosh is an open-source project that appreciates all community involvement. To contribute to the project, follow the [contribute guide](/CONTRIBUTING.md).
