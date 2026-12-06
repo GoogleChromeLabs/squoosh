@@ -377,10 +377,11 @@ static std::vector<uint8_t> resampleRGBA(const uint8_t* src, int srcW, int srcH,
 }
 
 // Builds an avifImage (YUV) from an 8-bit RGBA buffer, sharing the colour
-// configuration decisions used for both the main and base layers. Returns null
-// on failure.
+// configuration decisions used for both the main and base layers. When hasAlpha
+// is false the alpha channel is ignored and no alpha plane is created. Returns
+// null on failure.
 static AvifImagePtr rgbaToAvifImage(const uint8_t* rgba, int width, int height, int depth,
-                                    avifPixelFormat format, bool lossless,
+                                    avifPixelFormat format, bool lossless, bool hasAlpha,
                                     bool premultiplyAlpha, bool enableSharpYUV) {
   AvifImagePtr image(avifImageCreate(width, height, depth, format), avifImageDestroy);
   if (image == nullptr) {
@@ -396,7 +397,7 @@ static AvifImagePtr rgbaToAvifImage(const uint8_t* rgba, int width, int height, 
   } else {
     image->matrixCoefficients = AVIF_MATRIX_COEFFICIENTS_BT601;
   }
-  image->alphaPremultiplied = premultiplyAlpha;
+  image->alphaPremultiplied = hasAlpha && premultiplyAlpha;
 
   avifRGBImage srcRGB;
   avifRGBImageSetDefaults(&srcRGB, image.get());
@@ -406,6 +407,7 @@ static AvifImagePtr rgbaToAvifImage(const uint8_t* rgba, int width, int height, 
   srcRGB.depth = 8;
   srcRGB.pixels = const_cast<uint8_t*>(rgba);
   srcRGB.rowBytes = width * 4;
+  srcRGB.ignoreAlpha = hasAlpha ? AVIF_FALSE : AVIF_TRUE;
   if (enableSharpYUV) {
     // Higher-quality chroma downsampling. Only has an effect when chroma is
     // actually subsampled (e.g. 4:2:0).
@@ -511,6 +513,23 @@ val encode(std::string buffer, int width, int height, AvifOptions options) {
 
   uint8_t* rgba = reinterpret_cast<uint8_t*>(const_cast<char*>(buffer.data()));
 
+  // Only create an alpha plane if the source actually has transparency.
+  // libavif drops an all-opaque alpha plane for single images, but not for
+  // layered (progressive) ones, where it treats the layers like a sequence and
+  // keeps the alpha in case later frames need it. Deciding here, from the
+  // source, keeps all layers consistent (libavif requires every layer to agree
+  // on alpha presence) and avoids encoding a redundant alpha channel.
+  bool hasAlpha = false;
+  {
+    const size_t pixelCount = static_cast<size_t>(width) * height;
+    for (size_t i = 0; i < pixelCount; ++i) {
+      if (rgba[i * 4 + 3] != 255) {
+        hasAlpha = true;
+        break;
+      }
+    }
+  }
+
   const bool needBaseLayer = options.progressive;
   const bool preview = options.progressive && options.previewProgressiveFrame;
 
@@ -548,7 +567,7 @@ val encode(std::string buffer, int width, int height, AvifOptions options) {
     std::vector<uint8_t> baseRGBA = resampleRGBA(blurred.data(), width, height, baseW, baseH);
 
     AvifImagePtr previewImage =
-        rgbaToAvifImage(baseRGBA.data(), baseW, baseH, depth, format, lossless,
+        rgbaToAvifImage(baseRGBA.data(), baseW, baseH, depth, format, lossless, hasAlpha,
                         options.premultiplyAlpha, options.enableSharpYUV);
     if (previewImage == nullptr) {
       return val::null();
@@ -594,7 +613,7 @@ val encode(std::string buffer, int width, int height, AvifOptions options) {
   if (needBaseLayer && blurSigma > 0.0f) {
     std::vector<uint8_t> baseRGBA(rgba, rgba + static_cast<size_t>(width) * height * 4);
     gaussianBlurRGBA(baseRGBA.data(), width, height, blurSigma);
-    baseImage = rgbaToAvifImage(baseRGBA.data(), width, height, depth, format, lossless,
+    baseImage = rgbaToAvifImage(baseRGBA.data(), width, height, depth, format, lossless, hasAlpha,
                                 options.premultiplyAlpha, options.enableSharpYUV);
     if (baseImage == nullptr) {
       return val::null();
@@ -603,7 +622,7 @@ val encode(std::string buffer, int width, int height, AvifOptions options) {
 
   // The final, full-resolution, highest-quality image. Without a pre-blur it
   // doubles as the base layer's source.
-  AvifImagePtr image = rgbaToAvifImage(rgba, width, height, depth, format, lossless,
+  AvifImagePtr image = rgbaToAvifImage(rgba, width, height, depth, format, lossless, hasAlpha,
                                        options.premultiplyAlpha, options.enableSharpYUV);
   if (image == nullptr) {
     return val::null();
