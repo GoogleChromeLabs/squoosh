@@ -25,7 +25,18 @@ export default async function encode(
   }
 
   const module = await emscriptenModule;
-  const resultView = module.encode(data.data, data.width, data.height, options);
+  // MozJPEG ignores alpha. Composite the worker's copy onto white first.
+  const pixels = data.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3];
+    if (alpha === 255) continue;
+    const opacity = alpha / 255;
+    for (let channel = i; channel < i + 3; channel++) {
+      pixels[channel] = 255 + (pixels[channel] - 255) * opacity;
+    }
+    pixels[i + 3] = 255;
+  }
+  const resultView = module.encode(pixels, data.width, data.height, options);
   // wasm can’t run on SharedArrayBuffers, so we hard-cast to ArrayBuffer.
   return resultView.buffer as ArrayBuffer;
 }

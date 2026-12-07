@@ -25,6 +25,12 @@ export async function canvasEncode(
   if (!ctx) throw Error('Canvas not initialized');
   ctx.putImageData(data, 0, 0);
 
+  if (type === 'image/jpeg') {
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
   let blob: Blob | null;
 
   if ('toBlob' in canvas) {
