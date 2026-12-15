@@ -146,6 +146,10 @@ export default async function ({ watch }) {
       ),
       ...commonPlugins(),
       emitFiles({ include: '**/*', root: path.join(__dirname, 'src', 'copy') }),
+      emitFiles({
+        include: 'lastpng/LICENSE.codec.md',
+        root: path.join(__dirname, 'codecs'),
+      }),
       nodeExternalPlugin(),
       featurePlugin(),
       replace({ __PRERENDER__: true, __PRODUCTION__: isProduction }),

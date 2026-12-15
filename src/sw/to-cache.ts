@@ -36,6 +36,9 @@ import * as jxlEncMtSimd from 'entry-data:codecs/jxl/enc/jxl_enc_mt_simd';
 import * as jxlEncMt from 'entry-data:codecs/jxl/enc/jxl_enc_mt';
 import * as jxlEnc from 'entry-data:codecs/jxl/enc/jxl_enc';
 
+// LastPNG
+import * as lastpng from 'entry-data:codecs/lastpng/pkg/squoosh_lastpng';
+
 // OXI
 import * as oxiMt from 'entry-data:codecs/oxipng/pkg-parallel/squoosh_oxipng';
 import * as oxi from 'entry-data:codecs/oxipng/pkg/squoosh_oxipng';
@@ -105,6 +108,7 @@ export const theRest = (async () => {
   }
 
   addWithDeps(featuresWorker);
+  addWithDeps(lastpng);
 
   if (!supportsAvif) addWithDeps(avifDec);
   if (!supportsWebP) addWithDeps(webpDec);
