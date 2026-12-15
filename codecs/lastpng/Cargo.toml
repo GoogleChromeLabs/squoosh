@@ -1,0 +1,19 @@
+[package]
+name = "squoosh-lastpng"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O", "--no-validation"]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lastpng = "=0.6.0"
+wasm-bindgen = "0.2.130"
+
+[profile.release]
+lto = true
+opt-level = "s"

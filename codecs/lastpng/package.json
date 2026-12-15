@@ -1,0 +1,6 @@
+{
+  "name": "lastpng",
+  "scripts": {
+    "build": "RUST_IMG=rust:1.100.1 ../build-rust.sh"
+  }
+}
