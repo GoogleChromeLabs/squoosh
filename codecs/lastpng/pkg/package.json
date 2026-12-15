@@ -1,0 +1,15 @@
+{
+  "name": "squoosh-lastpng",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "squoosh_lastpng_bg.wasm",
+    "squoosh_lastpng.js",
+    "squoosh_lastpng.d.ts"
+  ],
+  "main": "squoosh_lastpng.js",
+  "types": "squoosh_lastpng.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
