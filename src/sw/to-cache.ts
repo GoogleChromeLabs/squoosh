@@ -25,6 +25,9 @@ import * as avifEncMt from 'entry-data:codecs/avif/enc/avif_enc_mt';
 import * as jxlEnc from 'entry-data:codecs/jxl/enc/jxl_enc';
 import * as jixelEnc from 'entry-data:codecs/jixel/enc/jixel_enc';
 
+// LastPNG
+import * as lastpng from 'entry-data:codecs/lastpng/pkg/squoosh_lastpng';
+
 // OXI
 import * as oxi from 'entry-data:codecs/oxipng/pkg/squoosh_oxipng';
 
@@ -80,6 +83,9 @@ export const theRest = (async () => {
   addWithDeps(jxlEnc);
   // Jixel (single SIMD + threads build)
   addWithDeps(jixelEnc);
+
+  // LastPNG (single SIMD build, no threads)
+  addWithDeps(lastpng);
 
   // OXI (single threads + SIMD build)
   addWithDeps(oxi);
