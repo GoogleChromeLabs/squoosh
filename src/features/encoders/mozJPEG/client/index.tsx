@@ -7,7 +7,6 @@ import {
   preventDefault,
 } from 'client/lazy-app/util';
 import * as style from 'client/lazy-app/Compress/Options/style.css';
-import linkState from 'linkstate';
 import Range from 'client/lazy-app/Compress/Options/Range';
 import Checkbox from 'client/lazy-app/Compress/Options/Checkbox';
 import Expander from 'client/lazy-app/Compress/Options/Expander';
@@ -24,19 +23,13 @@ export function encode(
 }
 
 interface Props {
+  showAdvanced: boolean;
+  onAdvancedChange(event: Event): void;
   options: EncodeOptions;
   onChange(newOptions: EncodeOptions): void;
 }
 
-interface State {
-  showAdvanced: boolean;
-}
-
-export class Options extends Component<Props, State> {
-  state: State = {
-    showAdvanced: false,
-  };
-
+export class Options extends Component<Props> {
   onChange = (event: Event) => {
     const form = (event.currentTarget as HTMLInputElement).closest(
       'form',
@@ -101,7 +94,7 @@ export class Options extends Component<Props, State> {
     this.props.onChange(newOptions);
   };
 
-  render({ options }: Props, { showAdvanced }: State) {
+  render({ options, showAdvanced }: Props) {
     // I'm rendering both lossy and lossless forms, as it becomes much easier when
     // gathering the data.
     return (
@@ -120,7 +113,7 @@ export class Options extends Component<Props, State> {
         <label class={style.optionReveal}>
           <Revealer
             checked={showAdvanced}
-            onChange={linkState(this, 'showAdvanced')}
+            onChange={this.props.onAdvancedChange}
           />
           Advanced settings
         </label>

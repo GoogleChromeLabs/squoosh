@@ -7,7 +7,6 @@ import Checkbox from 'client/lazy-app/Compress/Options/Checkbox';
 import Expander from 'client/lazy-app/Compress/Options/Expander';
 import Select from 'client/lazy-app/Compress/Options/Select';
 import Range from 'client/lazy-app/Compress/Options/Range';
-import linkState from 'linkstate';
 import Revealer from 'client/lazy-app/Compress/Options/Revealer';
 
 export const encode = (
@@ -18,6 +17,8 @@ export const encode = (
 ) => workerBridge.avifEncode(signal, imageData, options);
 
 interface Props {
+  showAdvanced: boolean;
+  onAdvancedChange(event: Event): void;
   options: EncodeOptions;
   onChange(newOptions: EncodeOptions): void;
 }
@@ -26,7 +27,6 @@ interface State {
   options: EncodeOptions;
   lossless: boolean;
   quality: number;
-  showAdvanced: boolean;
   separateAlpha: boolean;
   alphaQuality: number;
   chromaDeltaQ: boolean;
@@ -87,11 +87,6 @@ export class Options extends Component<Props, State> {
       enableSharpYUV: options.enableSharpYUV,
     };
   }
-
-  // The rest of the defaults are set in getDerivedStateFromProps
-  state: State = {
-    showAdvanced: false,
-  } as State;
 
   private _inputChangeCallbacks = new Map<string, (event: Event) => void>();
 
@@ -155,14 +150,13 @@ export class Options extends Component<Props, State> {
   };
 
   render(
-    _: Props,
+    { showAdvanced }: Props,
     {
       effort,
       lossless,
       alphaQuality,
       separateAlpha,
       quality,
-      showAdvanced,
       subsample,
       tileCols,
       tileRows,
@@ -199,7 +193,7 @@ export class Options extends Component<Props, State> {
         <label class={style.optionReveal}>
           <Revealer
             checked={showAdvanced}
-            onChange={linkState(this, 'showAdvanced')}
+            onChange={this.props.onAdvancedChange}
           />
           Advanced settings
         </label>

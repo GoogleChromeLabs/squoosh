@@ -48,6 +48,8 @@ interface SideSettings {
 }
 
 interface Side {
+  // UI state follows copy and undo without triggering a new encode.
+  showAdvanced?: boolean;
   processed?: ImageData;
   file?: File;
   downloadUrl?: string;
@@ -277,6 +279,15 @@ function updateDocumentTitle(loadingFileInfo: LoadingFileInfo): void {
   document.title = title;
 }
 
+function importSideSettings(side: Side, settings: string): Side {
+  const saved = JSON.parse(settings);
+  // Switching encoders starts with a collapsed panel, just like the encoder selector.
+  const sameEncoder =
+    side.latestSettings.encoderState?.type ===
+    saved.latestSettings.encoderState?.type;
+  return { ...side, ...saved, showAdvanced: sameEncoder && side.showAdvanced };
+}
+
 export default class Compress extends Component<Props, State> {
   widthQuery = window.matchMedia('(max-width: 599px)');
 
@@ -343,7 +354,7 @@ export default class Compress extends Component<Props, State> {
   private onEncoderTypeChange = (index: 0 | 1, newType: OutputType): void => {
     this.setState({
       sides: cleanSet(
-        this.state.sides,
+        cleanSet(this.state.sides, `${index}.showAdvanced`, false),
         `${index}.latestSettings.encoderState`,
         newType === 'identity'
           ? undefined
@@ -353,6 +364,12 @@ export default class Compress extends Component<Props, State> {
             },
       ),
     });
+  };
+
+  private onAdvancedChange = (index: 0 | 1, showAdvanced: boolean) => {
+    this.setState(({ sides }) => ({
+      sides: cleanSet(sides, `${index}.showAdvanced`, showAdvanced),
+    }));
   };
 
   private onProcessorOptionsChange = (
@@ -492,10 +509,10 @@ export default class Compress extends Component<Props, State> {
 
     if (index === 0 && leftSideSettingsString) {
       const oldLeftSideSettings = this.state.sides[index];
-      const newLeftSideSettings = {
-        ...this.state.sides[index],
-        ...JSON.parse(leftSideSettingsString),
-      };
+      const newLeftSideSettings = importSideSettings(
+        oldLeftSideSettings,
+        leftSideSettingsString,
+      );
       this.setState({
         sides: cleanSet(this.state.sides, index, newLeftSideSettings),
       });
@@ -513,10 +530,10 @@ export default class Compress extends Component<Props, State> {
 
     if (index === 1 && rightSideSettingsString) {
       const oldRightSideSettings = this.state.sides[index];
-      const newRightSideSettings = {
-        ...this.state.sides[index],
-        ...JSON.parse(rightSideSettingsString),
-      };
+      const newRightSideSettings = importSideSettings(
+        oldRightSideSettings,
+        rightSideSettingsString,
+      );
       this.setState({
         sides: cleanSet(this.state.sides, index, newRightSideSettings),
       });
@@ -932,6 +949,8 @@ export default class Compress extends Component<Props, State> {
         mobileView={mobileView}
         processorState={side.latestSettings.processorState}
         encoderState={side.latestSettings.encoderState}
+        showAdvanced={!!side.showAdvanced}
+        onAdvancedChange={this.onAdvancedChange}
         onEncoderTypeChange={this.onEncoderTypeChange}
         onEncoderOptionsChange={this.onEncoderOptionsChange}
         onProcessorOptionsChange={this.onProcessorOptionsChange}

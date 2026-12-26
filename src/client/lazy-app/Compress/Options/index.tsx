@@ -24,6 +24,8 @@ interface Props {
   mobileView: boolean;
   source?: SourceImage;
   encoderState?: EncoderState;
+  showAdvanced: boolean;
+  onAdvancedChange(index: 0 | 1, showAdvanced: boolean): void;
   processorState: ProcessorState;
   onEncoderTypeChange(index: 0 | 1, newType: OutputType): void;
   onEncoderOptionsChange(index: 0 | 1, newOptions: EncoderOptions): void;
@@ -133,6 +135,11 @@ export default class Options extends Component<Props, State> {
 
   private onEncoderOptionsChange = (newOptions: EncoderOptions) => {
     this.props.onEncoderOptionsChange(this.props.index, newOptions);
+  };
+
+  private onAdvancedChange = (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    this.props.onAdvancedChange(this.props.index, input.checked);
   };
 
   private onCopyToOtherSideClick = () => {
@@ -279,6 +286,8 @@ export default class Options extends Component<Props, State> {
                 // the correct type, but typescript isn't smart enough.
                 encoderState!.options as any
               }
+              showAdvanced={this.props.showAdvanced}
+              onAdvancedChange={this.onAdvancedChange}
               onChange={this.onEncoderOptionsChange}
             />
           )}
