@@ -7,7 +7,6 @@ import {
   preventDefault,
 } from 'client/lazy-app/util';
 import * as style from 'client/lazy-app/Compress/Options/style.css';
-import linkState from 'linkstate';
 import Range from 'client/lazy-app/Compress/Options/Range';
 import Checkbox from 'client/lazy-app/Compress/Options/Checkbox';
 import Expander from 'client/lazy-app/Compress/Options/Expander';
@@ -29,12 +28,10 @@ const enum WebPImageHint {
 }
 
 interface Props {
+  showAdvanced: boolean;
+  onAdvancedChange(event: Event): void;
   options: EncodeOptions;
   onChange(newOptions: EncodeOptions): void;
-}
-
-interface State {
-  showAdvanced: boolean;
 }
 
 // From kLosslessPresets in config_enc.c
@@ -64,11 +61,7 @@ function determineLosslessQuality(quality: number, method: number): number {
   return losslessPresetDefault;
 }
 
-export class Options extends Component<Props, State> {
-  state: State = {
-    showAdvanced: false,
-  };
-
+export class Options extends Component<Props> {
   onChange = (event: Event) => {
     const form = (event.currentTarget as HTMLInputElement).closest(
       'form',
@@ -198,7 +191,7 @@ export class Options extends Component<Props, State> {
   }
 
   private _lossySpecificOptions(options: EncodeOptions) {
-    const { showAdvanced } = this.state;
+    const { showAdvanced } = this.props;
 
     return (
       <div key="lossy">
@@ -228,7 +221,7 @@ export class Options extends Component<Props, State> {
         <label class={style.optionReveal}>
           <Revealer
             checked={showAdvanced}
-            onChange={linkState(this, 'showAdvanced')}
+            onChange={this.props.onAdvancedChange}
           />
           Advanced settings
         </label>

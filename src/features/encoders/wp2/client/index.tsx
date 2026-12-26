@@ -8,7 +8,6 @@ import Range from 'client/lazy-app/Compress/Options/Range';
 import Select from 'client/lazy-app/Compress/Options/Select';
 import Checkbox from 'client/lazy-app/Compress/Options/Checkbox';
 import Expander from 'client/lazy-app/Compress/Options/Expander';
-import linkState from 'linkstate';
 import Revealer from 'client/lazy-app/Compress/Options/Revealer';
 
 export const encode = (
@@ -19,6 +18,8 @@ export const encode = (
 ) => workerBridge.wp2Encode(signal, imageData, options);
 
 interface Props {
+  showAdvanced: boolean;
+  onAdvancedChange(event: Event): void;
   options: EncodeOptions;
   onChange(newOptions: EncodeOptions): void;
 }
@@ -36,7 +37,6 @@ interface State {
   colorSpace: number;
   errorDiffusion: number;
   useRandomMatrix: boolean;
-  showAdvanced: boolean;
   separateAlpha: boolean;
 }
 
@@ -81,7 +81,6 @@ export class Options extends Component<Props, State> {
     lossless: false,
     slightLoss: 0,
     quality: defaultOptions.quality,
-    showAdvanced: false,
   } as State;
 
   private _inputChangeCallbacks = new Map<string, (event: Event) => void>();
@@ -136,7 +135,7 @@ export class Options extends Component<Props, State> {
   };
 
   render(
-    {}: Props,
+    { showAdvanced }: Props,
     {
       effort,
       alphaQuality,
@@ -150,7 +149,6 @@ export class Options extends Component<Props, State> {
       errorDiffusion,
       useRandomMatrix,
       separateAlpha,
-      showAdvanced,
     }: State,
   ) {
     return (
@@ -216,7 +214,7 @@ export class Options extends Component<Props, State> {
               <label class={style.optionReveal}>
                 <Revealer
                   checked={showAdvanced}
-                  onChange={linkState(this, 'showAdvanced')}
+                  onChange={this.props.onAdvancedChange}
                 />
                 Advanced settings
               </label>
